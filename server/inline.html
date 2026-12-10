@@ -1,0 +1,556 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>File Actions</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --page-bg: var(--color-background-primary, #111214);
+    --card-bg: var(--color-background-secondary, #17191e);
+    --row-hover: var(--color-background-tertiary, rgba(255,255,255,0.045));
+    --fg: var(--color-text-primary, #e6edf3);
+    --fg-muted: var(--color-text-secondary, #8b949e);
+    --fg-faint: var(--color-text-tertiary, #6e7681);
+    --border: var(--color-border-primary, rgba(255,255,255,0.09));
+    --divider: rgba(255,255,255,0.06);
+    --pill-bg: rgba(122, 162, 247, 0.14);
+    --pill-fg: #7aa2f7;
+    --run-bg: rgba(122, 162, 247, 0.14);
+    --run-bg-hover: rgba(122, 162, 247, 0.26);
+    --run-fg: #7aa2f7;
+    --folder-bg: rgba(234, 179, 8, 0.12);
+    --folder-bg-hover: rgba(234, 179, 8, 0.24);
+    --folder-fg: #eab308;
+    --ok: #22c55e;
+    --err: #ef4444;
+  }
+  :root[data-theme="light"] {
+    color-scheme: light;
+    --page-bg: var(--color-background-primary, #ffffff);
+    --card-bg: var(--color-background-primary, #ffffff);
+    --row-hover: var(--color-background-secondary, #f6f8fa);
+    --fg: var(--color-text-primary, #1f2328);
+    --fg-muted: var(--color-text-secondary, #656d76);
+    --fg-faint: var(--color-text-tertiary, #8c959f);
+    --border: var(--color-border-primary, #e5e7eb);
+    --divider: #f0f2f5;
+    --pill-bg: rgba(37, 99, 235, 0.09);
+    --pill-fg: #2563eb;
+    --run-bg: rgba(37, 99, 235, 0.1);
+    --run-bg-hover: rgba(37, 99, 235, 0.18);
+    --run-fg: #2563eb;
+    --folder-bg: rgba(217, 119, 6, 0.1);
+    --folder-bg-hover: rgba(217, 119, 6, 0.18);
+    --folder-fg: #d97706;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    background: var(--page-bg);
+    color: var(--fg);
+    font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+    font-size: 13px;
+    line-height: 1.4;
+    overflow: hidden;
+    user-select: none;
+  }
+  #wrap {
+    padding: 4px 1px;
+  }
+  .card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 11px;
+    overflow: hidden;
+  }
+  .header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 13px;
+    border-bottom: 1px solid var(--divider);
+  }
+  .header-left {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-width: 0;
+  }
+  .header-title {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--fg);
+    white-space: nowrap;
+  }
+  .header-badge {
+    font-size: 11px;
+    font-weight: 500;
+    color: var(--pill-fg);
+    background: var(--pill-bg);
+    padding: 1px 7px;
+    border-radius: 999px;
+    white-space: nowrap;
+  }
+  .header-link {
+    border: none;
+    background: transparent;
+    color: var(--fg-muted);
+    font: inherit;
+    font-size: 11.5px;
+    cursor: pointer;
+    padding: 2px 6px;
+    border-radius: 5px;
+    transition: background 120ms ease, color 120ms ease;
+    white-space: nowrap;
+  }
+  .header-link:hover {
+    background: var(--row-hover);
+    color: var(--fg);
+  }
+  .list {
+    display: flex;
+    flex-direction: column;
+  }
+  .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 8px 13px;
+    border-bottom: 1px solid var(--divider);
+    transition: background 120ms ease;
+  }
+  .row:last-child {
+    border-bottom: none;
+  }
+  .row:hover {
+    background: var(--row-hover);
+  }
+  .left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
+    flex: 1;
+  }
+  .type-ico {
+    width: 26px;
+    height: 26px;
+    border-radius: 7px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    background: rgba(127,127,127,0.1);
+    color: var(--fg-muted);
+  }
+  .type-ico.exec {
+    background: var(--run-bg);
+    color: var(--run-fg);
+  }
+  .type-ico svg {
+    width: 14px;
+    height: 14px;
+    display: block;
+  }
+  .info {
+    min-width: 0;
+    flex: 1;
+  }
+  .name-line {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+  .name {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--fg);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .missing {
+    font-size: 11px;
+    color: var(--err);
+    flex-shrink: 0;
+  }
+  .path {
+    font-size: 11.5px;
+    color: var(--fg-faint);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-top: 1px;
+  }
+  .right {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .size {
+    font-size: 11.5px;
+    color: var(--fg-faint);
+    font-variant-numeric: tabular-nums;
+    min-width: 48px;
+    text-align: right;
+  }
+  .tick {
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--ok);
+    width: 14px;
+    text-align: center;
+    opacity: 0;
+    transition: opacity 150ms ease;
+  }
+  .tick.show { opacity: 1; }
+  .tick.err { color: var(--err); }
+  .actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 7px;
+    min-width: 64px;
+  }
+  button.ico {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 28px;
+    height: 28px;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: var(--card-bg);
+    color: var(--fg);
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: background 140ms ease, border-color 140ms ease, color 140ms ease, transform 80ms ease;
+  }
+  button.ico:active:not(:disabled) {
+    transform: scale(0.92);
+  }
+  button.ico:hover:not(:disabled) {
+    background: #2563eb;
+    border-color: #2563eb;
+    color: #ffffff;
+  }
+  button.ico:disabled {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+  button.ico svg {
+    width: 13px;
+    height: 13px;
+    display: block;
+  }
+  .empty {
+    padding: 14px;
+    text-align: center;
+    color: var(--fg-muted);
+    font-size: 12px;
+  }
+</style>
+</head>
+<body>
+<div id="wrap"><div id="root"></div></div>
+
+<script>
+(() => {
+  const ICON_RUN = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7.5 4.8c0-1 1.1-1.65 1.98-1.12l11 6.7a1.3 1.3 0 0 1 0 2.24l-11 6.7c-.88.53-1.98-.1-1.98-1.12V4.8Z"/></svg>';
+  const ICON_FOLDER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/></svg>';
+  const ICON_TERM = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4.5 6.8 8 3 11.5M8.5 11.5H13"/></svg>';
+  const ICON_FILE = '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 2.2h5.2L12.5 5.5v8.3H4V2.2z"/><path d="M9.2 2.2v3.3h3.3"/></svg>';
+
+  let rpcId = 1;
+  const pending = new Map();
+  let lastHeight = 0;
+  let currentFiles = [];
+
+  function post(msg) { window.parent.postMessage(msg, '*'); }
+
+  function rpcRequest(method, params) {
+    const id = rpcId++;
+    return new Promise((resolve, reject) => {
+      pending.set(id, { resolve, reject });
+      post({ jsonrpc: '2.0', id, method, params });
+    });
+  }
+
+  function applyContext(ctx) {
+    if (!ctx) return;
+    if (ctx.theme) {
+      document.documentElement.dataset.theme = ctx.theme;
+      document.documentElement.style.colorScheme = ctx.theme === 'light' ? 'light' : 'dark';
+    }
+    const vars = ctx.styles && ctx.styles.variables;
+    if (vars) {
+      const style = document.documentElement.style;
+      for (const [k, v] of Object.entries(vars)) {
+        if (typeof v === 'string') style.setProperty(k, v);
+      }
+    }
+  }
+
+  function formatSize(bytes) {
+    if (typeof bytes !== 'number' || !isFinite(bytes) || bytes < 0) return '';
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+  }
+
+  function reportSize() {
+    const wrap = document.getElementById('wrap');
+    const h = Math.max(Math.ceil(wrap.getBoundingClientRect().height) + 2, 48);
+    if (h !== lastHeight) {
+      lastHeight = h;
+      post({
+        jsonrpc: '2.0',
+        method: 'ui/notifications/size-changed',
+        params: { height: h }
+      });
+    }
+  }
+
+  function flashTick(tickEl, ok, title) {
+    if (!tickEl) return;
+    tickEl.textContent = ok ? '✓' : '!';
+    tickEl.title = title || '';
+    tickEl.classList.toggle('err', !ok);
+    tickEl.classList.add('show');
+    clearTimeout(tickEl._t);
+    tickEl._t = setTimeout(() => tickEl.classList.remove('show'), 1600);
+  }
+
+  async function invokeAction(toolName, path, tickEl) {
+    try {
+      const res = await rpcRequest('tools/call', {
+        name: toolName,
+        arguments: { path }
+      });
+      const sc = res && res.structuredContent;
+      const msg = (sc && sc.message) || '';
+      const isErr = !!(res && res.isError) || (sc && sc.ok === false);
+      flashTick(tickEl, !isErr, msg);
+    } catch (e) {
+      flashTick(tickEl, false, '执行失败');
+    }
+  }
+
+  function render(files) {
+    currentFiles = Array.isArray(files) ? files : [];
+    const root = document.getElementById('root');
+    root.innerHTML = '';
+
+    const card = document.createElement('div');
+    card.className = 'card';
+
+    const header = document.createElement('div');
+    header.className = 'header';
+
+    const hLeft = document.createElement('div');
+    hLeft.className = 'header-left';
+
+    const title = document.createElement('span');
+    title.className = 'header-title';
+    title.textContent = '快捷文件';
+
+    const badge = document.createElement('span');
+    badge.className = 'header-badge';
+    badge.textContent = currentFiles.length + ' 项';
+
+    hLeft.appendChild(title);
+    hLeft.appendChild(badge);
+    header.appendChild(hLeft);
+
+    const firstDir = currentFiles.find((f) => f.dir)?.dir;
+    if (firstDir) {
+      const openDirBtn = document.createElement('button');
+      openDirBtn.type = 'button';
+      openDirBtn.className = 'header-link';
+      openDirBtn.textContent = '打开目录';
+      openDirBtn.title = firstDir;
+      openDirBtn.onclick = () => invokeAction('reveal_in_folder', firstDir, null);
+      header.appendChild(openDirBtn);
+    }
+
+    card.appendChild(header);
+
+    if (!currentFiles.length) {
+      const empty = document.createElement('div');
+      empty.className = 'empty';
+      empty.textContent = '暂无文件';
+      card.appendChild(empty);
+      root.appendChild(card);
+      reportSize();
+      return;
+    }
+
+    const list = document.createElement('div');
+    list.className = 'list';
+
+    for (const file of currentFiles) {
+      const row = document.createElement('div');
+      row.className = 'row';
+
+      const left = document.createElement('div');
+      left.className = 'left';
+
+      const typeIco = document.createElement('span');
+      typeIco.className = 'type-ico' + (file.executable ? ' exec' : '');
+      typeIco.innerHTML = file.executable ? ICON_TERM : (file.isDir ? ICON_FOLDER : ICON_FILE);
+
+      const info = document.createElement('div');
+      info.className = 'info';
+
+      const nameLine = document.createElement('div');
+      nameLine.className = 'name-line';
+
+      const nameEl = document.createElement('span');
+      nameEl.className = 'name';
+      nameEl.textContent = file.name || file.path;
+      nameEl.title = file.path;
+      nameLine.appendChild(nameEl);
+
+      if (file.exists === false) {
+        const miss = document.createElement('span');
+        miss.className = 'missing';
+        miss.textContent = '(未找到)';
+        nameLine.appendChild(miss);
+      }
+
+      const pathEl = document.createElement('div');
+      pathEl.className = 'path';
+      pathEl.textContent = file.dir || file.path;
+      pathEl.title = file.path;
+
+      info.appendChild(nameLine);
+      info.appendChild(pathEl);
+      left.appendChild(typeIco);
+      left.appendChild(info);
+
+      const right = document.createElement('div');
+      right.className = 'right';
+
+      const sizeText = formatSize(file.size);
+      if (sizeText) {
+        const sizeEl = document.createElement('span');
+        sizeEl.className = 'size';
+        sizeEl.textContent = sizeText;
+        right.appendChild(sizeEl);
+      }
+
+      const tickEl = document.createElement('span');
+      tickEl.className = 'tick';
+      right.appendChild(tickEl);
+
+      const actions = document.createElement('div');
+      actions.className = 'actions';
+
+      if (file.executable) {
+        const runBtn = document.createElement('button');
+        runBtn.type = 'button';
+        runBtn.className = 'ico run';
+        runBtn.title = '直接运行 ' + (file.name || '');
+        runBtn.disabled = file.exists === false;
+        runBtn.innerHTML = ICON_RUN;
+        runBtn.onclick = (e) => {
+          e.stopPropagation();
+          invokeAction('run_file', file.path, tickEl);
+        };
+        actions.appendChild(runBtn);
+      }
+
+      const folderBtn = document.createElement('button');
+      folderBtn.type = 'button';
+      folderBtn.className = 'ico folder';
+      folderBtn.title = '在文件夹中显示';
+      folderBtn.innerHTML = ICON_FOLDER;
+      folderBtn.onclick = (e) => {
+        e.stopPropagation();
+        invokeAction('reveal_in_folder', file.path, tickEl);
+      };
+      actions.appendChild(folderBtn);
+
+      right.appendChild(actions);
+      row.appendChild(left);
+      row.appendChild(right);
+      list.appendChild(row);
+    }
+
+    card.appendChild(list);
+    root.appendChild(card);
+    reportSize();
+  }
+
+  window.addEventListener('message', (event) => {
+    const msg = event.data;
+    if (!msg || typeof msg !== 'object' || msg.jsonrpc !== '2.0') return;
+
+    if (msg.id !== undefined && !msg.method) {
+      const waiter = pending.get(msg.id);
+      if (waiter) {
+        pending.delete(msg.id);
+        if (msg.error) waiter.reject(msg.error);
+        else waiter.resolve(msg.result);
+      }
+      return;
+    }
+
+    if (msg.method === 'ping' && msg.id !== undefined) {
+      post({ jsonrpc: '2.0', id: msg.id, result: {} });
+      return;
+    }
+
+    if (msg.method === 'ui/notifications/host-context-changed') {
+      applyContext(msg.params);
+      return;
+    }
+
+    if (msg.method === 'ui/notifications/tool-input') {
+      const args = msg.params && msg.params.arguments;
+      if (args && Array.isArray(args.files) && !currentFiles.length) {
+        const preview = args.files.map((f) => {
+          const p = typeof f === 'string' ? f : (f.path || '');
+          const name = (typeof f === 'object' && f.label) || p.split(/[\\/]/).pop() || p;
+          const ext = (name.includes('.') ? '.' + name.split('.').pop().toLowerCase() : '');
+          const exec = ['.bat','.cmd','.exe','.ps1','.vbs','.msi','.lnk','.com'].includes(ext);
+          return { path: p, name, exists: true, executable: exec };
+        });
+        render(preview);
+      }
+      return;
+    }
+
+    if (msg.method === 'ui/notifications/tool-result') {
+      const sc = msg.params && msg.params.structuredContent;
+      if (sc && Array.isArray(sc.files)) {
+        render(sc.files);
+      }
+    }
+  });
+
+  if (typeof ResizeObserver !== 'undefined') {
+    new ResizeObserver(reportSize).observe(document.getElementById('wrap'));
+  }
+
+  rpcRequest('ui/initialize', {
+    appInfo: { name: 'file-launcher-inline', version: '2.0.0' },
+    appCapabilities: { availableDisplayModes: ['inline'] },
+    protocolVersion: '2026-01-26'
+  }).then((res) => {
+    if (res && res.hostContext) applyContext(res.hostContext);
+    post({ jsonrpc: '2.0', method: 'ui/notifications/initialized', params: {} });
+    reportSize();
+  }).catch(() => {});
+})();
+</script>
+</body>
+</html>

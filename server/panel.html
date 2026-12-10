@@ -1,0 +1,758 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>文件启动器</title>
+<style>
+  :root {
+    color-scheme: dark;
+    --bg: var(--color-background-primary, #111214);
+    --card-bg: var(--color-background-secondary, #16181c);
+    --conv-bg: rgba(255,255,255,0.018);
+    --row-hover: var(--color-background-tertiary, rgba(255,255,255,0.048));
+    --fg: var(--color-text-primary, #e6edf3);
+    --fg-muted: var(--color-text-secondary, #9aa4b2);
+    --fg-faint: var(--color-text-tertiary, #6e7681);
+    --border: var(--color-border-primary, rgba(255,255,255,0.085));
+    --divider: rgba(255,255,255,0.055);
+    --guide: rgba(255,255,255,0.1);
+    --pill-bg: rgba(122, 162, 247, 0.14);
+    --pill-fg: #7aa2f7;
+    --ok: #22c55e;
+    --err: #ef4444;
+  }
+  :root[data-theme="light"] {
+    color-scheme: light;
+    --bg: var(--color-background-primary, #ffffff);
+    --card-bg: var(--color-background-primary, #ffffff);
+    --conv-bg: #fafbfc;
+    --row-hover: var(--color-background-secondary, #f4f6f8);
+    --fg: var(--color-text-primary, #1f2328);
+    --fg-muted: var(--color-text-secondary, #59636e);
+    --fg-faint: var(--color-text-tertiary, #8c959f);
+    --border: var(--color-border-primary, #e5e7eb);
+    --divider: #f0f2f5;
+    --guide: #e2e8f0;
+    --pill-bg: rgba(37, 99, 235, 0.09);
+    --pill-fg: #2563eb;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-sans, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif);
+    font-size: 12.5px;
+    line-height: 1.38;
+    user-select: none;
+  }
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: 100%;
+  }
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 9px 12px;
+    border-bottom: 1px solid var(--divider);
+    flex-shrink: 0;
+  }
+  .topbar-title {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--fg);
+  }
+  .topbar-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .seg {
+    display: inline-flex;
+    padding: 2px;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: var(--card-bg);
+  }
+  .seg-btn {
+    height: 22px;
+    padding: 0 8px;
+    border: none;
+    border-radius: 5px;
+    background: transparent;
+    color: var(--fg-muted);
+    font: inherit;
+    font-size: 11.5px;
+    cursor: pointer;
+    transition: background 120ms ease, color 120ms ease;
+  }
+  .seg-btn.active {
+    background: var(--pill-bg);
+    color: var(--pill-fg);
+    font-weight: 500;
+  }
+  .refresh-btn {
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border-radius: 7px;
+    border: 1px solid var(--border);
+    background: var(--card-bg);
+    color: var(--fg-muted);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 120ms ease, color 120ms ease;
+  }
+  .refresh-btn:hover { background: var(--row-hover); color: var(--fg); }
+  .refresh-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .refresh-btn svg { width: 13px; height: 13px; }
+
+  .content {
+    flex: 1;
+    overflow-y: auto;
+    padding: 9px 10px 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  /* Level 1: Project folder card */
+  .card {
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    overflow: hidden;
+    flex-shrink: 0;
+  }
+  .card-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 10px;
+    cursor: pointer;
+    transition: background 120ms ease;
+  }
+  .card-head:hover { background: var(--row-hover); }
+  .card-head-left {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+    flex: 1;
+  }
+  .chev {
+    width: 13px;
+    height: 13px;
+    color: var(--fg-muted);
+    flex-shrink: 0;
+    transition: transform 140ms ease;
+  }
+  .card.collapsed > .card-head .chev {
+    transform: rotate(-90deg);
+  }
+  .proj-name {
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--fg);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .card-head-right {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+  .proj-count {
+    font-size: 11px;
+    color: var(--fg-faint);
+    font-variant-numeric: tabular-nums;
+  }
+  .open-proj-btn {
+    border: none;
+    background: transparent;
+    color: var(--pill-fg);
+    font: inherit;
+    font-size: 11px;
+    padding: 1px 5px;
+    border-radius: 5px;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 130ms ease, background 120ms ease;
+  }
+  .card-head:hover .open-proj-btn { opacity: 1; }
+  .open-proj-btn:hover { background: var(--pill-bg); }
+
+  .card-body {
+    border-top: 1px solid var(--divider);
+    display: flex;
+    flex-direction: column;
+  }
+  .card.collapsed > .card-body {
+    display: none;
+  }
+
+  /* Level 2: Conversation sub-group */
+  .conv {
+    border-bottom: 1px solid var(--divider);
+  }
+  .conv:last-child { border-bottom: none; }
+  .conv-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    padding: 6px 10px 6px 12px;
+    background: var(--conv-bg);
+    cursor: pointer;
+    transition: background 120ms ease;
+  }
+  .conv-head:hover { background: var(--row-hover); }
+  .conv-head-left {
+    display: flex;
+    align-items: center;
+    gap: 5px;
+    min-width: 0;
+    flex: 1;
+  }
+  .conv-chev {
+    width: 11px;
+    height: 11px;
+    color: var(--fg-faint);
+    flex-shrink: 0;
+    transition: transform 140ms ease;
+  }
+  .conv.collapsed > .conv-head .conv-chev {
+    transform: rotate(-90deg);
+  }
+  .conv-title {
+    font-size: 11.5px;
+    font-weight: 500;
+    color: var(--fg-muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    min-width: 0;
+    flex: 1;
+  }
+  .conv:not(.collapsed) > .conv-head .conv-title {
+    color: var(--fg);
+  }
+  .conv-count {
+    font-size: 10.5px;
+    color: var(--fg-faint);
+    font-variant-numeric: tabular-nums;
+    flex-shrink: 0;
+  }
+
+  /* Level 3: Compact file rows with colored extension tag & 3-segment path */
+  .conv-files {
+    margin: 2px 6px 6px 16px;
+    padding-left: 7px;
+    border-left: 1.5px solid var(--guide);
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+  .conv.collapsed > .conv-files { display: none; }
+  .row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 5px 6px;
+    border-radius: 7px;
+    transition: background 120ms ease;
+  }
+  .row:hover { background: var(--row-hover); }
+  .info {
+    min-width: 0;
+    flex: 1;
+  }
+  .name-line {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-width: 0;
+  }
+  .ext-tag {
+    font-size: 9.5px;
+    font-weight: 700;
+    letter-spacing: 0.2px;
+    padding: 1px 5px;
+    border-radius: 4px;
+    flex-shrink: 0;
+    line-height: 1.35;
+    text-transform: uppercase;
+  }
+  .name {
+    font-size: 12.5px;
+    font-weight: 500;
+    color: var(--fg);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .sub {
+    font-size: 10.5px;
+    color: var(--fg-faint);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    margin-top: 1.5px;
+    font-variant-numeric: tabular-nums;
+  }
+  .actions {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+  .icon-btn {
+    width: 26px;
+    height: 26px;
+    padding: 0;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: var(--bg);
+    color: var(--fg);
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: background 140ms ease, border-color 140ms ease, color 140ms ease, transform 80ms ease;
+  }
+  .icon-btn:active { transform: scale(0.92); }
+  .icon-btn:hover {
+    background: #2563eb;
+    border-color: #2563eb;
+    color: #ffffff;
+  }
+  .icon-btn svg { width: 12px; height: 12px; display: block; }
+
+  .empty {
+    padding: 28px 12px;
+    text-align: center;
+    color: var(--fg-muted);
+    font-size: 12px;
+  }
+  #toast {
+    position: fixed;
+    left: 12px;
+    right: 12px;
+    bottom: 10px;
+    padding: 7px 10px;
+    border-radius: 8px;
+    background: var(--card-bg);
+    border: 1px solid var(--border);
+    box-shadow: 0 4px 16px rgba(0,0,0,0.28);
+    font-size: 12px;
+    color: var(--ok);
+    opacity: 0;
+    pointer-events: none;
+    transform: translateY(6px);
+    transition: opacity 150ms ease, transform 150ms ease;
+  }
+  #toast.show { opacity: 1; transform: translateY(0); }
+  #toast.err { color: var(--err); }
+</style>
+</head>
+<body>
+<div class="app">
+  <div class="topbar">
+    <span class="topbar-title">工作文件夹</span>
+    <div class="topbar-right">
+      <div class="seg">
+        <button id="mode-all" type="button" class="seg-btn active">全部</button>
+        <button id="mode-exec" type="button" class="seg-btn">仅可执行</button>
+      </div>
+      <button id="refresh-btn" type="button" class="refresh-btn" title="刷新">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><path d="M21 3v6h-6"/></svg>
+      </button>
+    </div>
+  </div>
+  <div id="content" class="content">
+    <div class="empty">正在读取工作文件夹…</div>
+  </div>
+</div>
+<div id="toast"></div>
+
+<script>
+(() => {
+  const ICON_RUN = '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M7.5 4.8c0-1 1.1-1.65 1.98-1.12l11 6.7a1.3 1.3 0 0 1 0 2.24l-11 6.7c-.88.53-1.98-.1-1.98-1.12V4.8Z"/></svg>';
+  const ICON_FOLDER = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.93a2 2 0 0 1-1.66-.9l-.82-1.2A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13c0 1.1.9 2 2 2Z"/></svg>';
+  const ICON_CHEV = '<svg class="chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
+  const ICON_CONV_CHEV = '<svg class="conv-chev" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg>';
+
+  let rpcId = 1;
+  const pending = new Map();
+  let state = { groups: [], onlyExecutables: false, theme: 'dark' };
+  const projCollapsed = new Map();
+  const convCollapsed = new Map();
+
+  const contentEl = document.getElementById('content');
+  const refreshBtn = document.getElementById('refresh-btn');
+  const modeAllBtn = document.getElementById('mode-all');
+  const modeExecBtn = document.getElementById('mode-exec');
+  const toastEl = document.getElementById('toast');
+
+  function post(msg) { window.parent.postMessage(msg, '*'); }
+
+  function rpcRequest(method, params) {
+    const id = rpcId++;
+    return new Promise((resolve, reject) => {
+      pending.set(id, { resolve, reject });
+      post({ jsonrpc: '2.0', id, method, params });
+    });
+  }
+
+  function applyContext(ctx) {
+    if (!ctx) return;
+    if (ctx.theme) {
+      state.theme = ctx.theme;
+      document.documentElement.dataset.theme = ctx.theme;
+      document.documentElement.style.colorScheme = ctx.theme === 'light' ? 'light' : 'dark';
+    }
+    const vars = ctx.styles && ctx.styles.variables;
+    if (vars) {
+      const style = document.documentElement.style;
+      for (const [k, v] of Object.entries(vars)) {
+        if (typeof v === 'string') style.setProperty(k, v);
+      }
+    }
+  }
+
+  function extStyle(ext, isExec) {
+    const e = (ext || '').toLowerCase();
+    const light = state.theme === 'light';
+    if (isExec || ['.bat','.cmd','.ps1','.exe','.vbs','.msi','.lnk'].includes(e)) {
+      return { fg: light ? '#059669' : '#34d399', bg: light ? 'rgba(5,150,105,0.12)' : 'rgba(52,211,153,0.15)' };
+    }
+    if (['.cpp','.c','.h','.hpp','.py','.ts','.tsx','.cs','.go','.rs'].includes(e)) {
+      return { fg: light ? '#2563eb' : '#60a5fa', bg: light ? 'rgba(37,99,235,0.1)' : 'rgba(96,165,250,0.15)' };
+    }
+    if (['.html','.htm','.css','.js','.jsx','.vue','.svg'].includes(e)) {
+      return { fg: light ? '#ea580c' : '#fb923c', bg: light ? 'rgba(234,88,12,0.1)' : 'rgba(251,146,60,0.15)' };
+    }
+    if (['.pro','.json','.yaml','.yml','.toml','.xml','.ini','.cmake'].includes(e)) {
+      return { fg: light ? '#7c3aed' : '#a78bfa', bg: light ? 'rgba(124,58,237,0.1)' : 'rgba(167,139,250,0.15)' };
+    }
+    if (['.md','.txt','.doc','.docx','.pdf','.xlsx','.csv'].includes(e)) {
+      return { fg: light ? '#0d9488' : '#2dd4bf', bg: light ? 'rgba(13,148,136,0.1)' : 'rgba(45,212,191,0.15)' };
+    }
+    if (['.sldprt','.sldasm','.step','.stp','.stl','.dxf','.3mf'].includes(e)) {
+      return { fg: light ? '#d97706' : '#fbbf24', bg: light ? 'rgba(217,119,6,0.12)' : 'rgba(251,191,36,0.15)' };
+    }
+    return { fg: light ? '#64748b' : '#94a3b8', bg: light ? 'rgba(100,116,139,0.1)' : 'rgba(148,163,184,0.14)' };
+  }
+
+  function tailPath(dirStr, maxLevels) {
+    if (!dirStr) return '';
+    const parts = dirStr.split(/[\\/]+/).filter(Boolean);
+    if (parts.length <= maxLevels) return parts.join('\\');
+    return parts.slice(-maxLevels).join('\\');
+  }
+
+  function formatSize(bytes) {
+    if (typeof bytes !== 'number' || !isFinite(bytes) || bytes < 0) return '';
+    if (bytes < 1024) return bytes + ' B';
+    if (bytes < 1024 * 1024) return (bytes / 1024).toFixed(1) + ' KB';
+    return (bytes / (1024 * 1024)).toFixed(1) + ' MB';
+  }
+
+  function toast(msg, isErr) {
+    toastEl.textContent = msg;
+    toastEl.classList.toggle('err', !!isErr);
+    toastEl.classList.add('show');
+    clearTimeout(toastEl._t);
+    toastEl._t = setTimeout(() => toastEl.classList.remove('show'), 2000);
+  }
+
+  async function invokeAction(toolName, path) {
+    try {
+      const res = await rpcRequest('tools/call', { name: toolName, arguments: { path } });
+      const sc = res && res.structuredContent;
+      const msg = (sc && sc.message) || (res && res.content && res.content[0] && res.content[0].text) || '完成';
+      const isErr = !!(res && res.isError) || (sc && sc.ok === false);
+      toast(msg, isErr);
+    } catch (e) {
+      toast('执行失败', true);
+    }
+  }
+
+  function render() {
+    contentEl.innerHTML = '';
+
+    const visibleGroups = [];
+    for (const g of state.groups || []) {
+      const convs = [];
+      for (const c of g.conversations || []) {
+        const files = (c.files || []).filter((f) => !state.onlyExecutables || f.executable);
+        if (files.length) convs.push({ ...c, files });
+      }
+      if (convs.length) visibleGroups.push({ ...g, conversations: convs });
+    }
+
+    if (!visibleGroups.length) {
+      contentEl.innerHTML = '<div class="empty">' + (state.onlyExecutables ? '暂无可执行文件，可切换到「全部」查看。' : '当前各工作文件夹的对话中暂未提取到文件。') + '</div>';
+      return;
+    }
+
+    visibleGroups.forEach((group, gIdx) => {
+      if (!projCollapsed.has(group.id)) projCollapsed.set(group.id, gIdx > 0);
+      const isProjCollapsed = !!projCollapsed.get(group.id);
+
+      const card = document.createElement('div');
+      card.className = 'card' + (isProjCollapsed ? ' collapsed' : '');
+
+      const head = document.createElement('div');
+      head.className = 'card-head';
+      head.onclick = () => {
+        const next = !card.classList.contains('collapsed');
+        card.classList.toggle('collapsed', next);
+        projCollapsed.set(group.id, next);
+      };
+
+      const hLeft = document.createElement('div');
+      hLeft.className = 'card-head-left';
+      hLeft.innerHTML = ICON_CHEV;
+
+      const pname = document.createElement('span');
+      pname.className = 'proj-name';
+      pname.textContent = group.name;
+      pname.title = group.path || group.name;
+      hLeft.appendChild(pname);
+
+      const hRight = document.createElement('div');
+      hRight.className = 'card-head-right';
+
+      if (group.path) {
+        const openBtn = document.createElement('button');
+        openBtn.type = 'button';
+        openBtn.className = 'open-proj-btn';
+        openBtn.textContent = '打开目录 ↗';
+        openBtn.title = group.path;
+        openBtn.onclick = (e) => {
+          e.stopPropagation();
+          invokeAction('reveal_in_folder', group.path);
+        };
+        hRight.appendChild(openBtn);
+      }
+
+      const pCount = document.createElement('span');
+      pCount.className = 'proj-count';
+      pCount.textContent = group.conversations.length + ' 对话';
+      hRight.appendChild(pCount);
+
+      head.appendChild(hLeft);
+      head.appendChild(hRight);
+
+      const body = document.createElement('div');
+      body.className = 'card-body';
+
+      group.conversations.forEach((conv, cIdx) => {
+        if (!convCollapsed.has(conv.id)) convCollapsed.set(conv.id, cIdx > 0);
+        const isConvCollapsed = !!convCollapsed.get(conv.id);
+
+        const convEl = document.createElement('div');
+        convEl.className = 'conv' + (isConvCollapsed ? ' collapsed' : '');
+
+        const cHead = document.createElement('div');
+        cHead.className = 'conv-head';
+        cHead.title = conv.title;
+        cHead.onclick = () => {
+          const next = !convEl.classList.contains('collapsed');
+          convEl.classList.toggle('collapsed', next);
+          convCollapsed.set(conv.id, next);
+        };
+
+        const cLeft = document.createElement('div');
+        cLeft.className = 'conv-head-left';
+        cLeft.innerHTML = ICON_CONV_CHEV;
+
+        const cTitle = document.createElement('span');
+        cTitle.className = 'conv-title';
+        cTitle.textContent = conv.title;
+
+        const cCount = document.createElement('span');
+        cCount.className = 'conv-count';
+        cCount.textContent = conv.files.length;
+
+        cLeft.appendChild(cTitle);
+        cHead.appendChild(cLeft);
+        cHead.appendChild(cCount);
+
+        const filesEl = document.createElement('div');
+        filesEl.className = 'conv-files';
+
+        for (const file of conv.files) {
+          const row = document.createElement('div');
+          row.className = 'row';
+
+          const info = document.createElement('div');
+          info.className = 'info';
+
+          const nameLine = document.createElement('div');
+          nameLine.className = 'name-line';
+
+          const rawExt = (file.ext || '').replace(/^\./, '');
+          const tagLabel = (rawExt || 'FILE').slice(0, 6);
+          const st = extStyle(file.ext, file.executable);
+
+          const tagEl = document.createElement('span');
+          tagEl.className = 'ext-tag';
+          tagEl.textContent = tagLabel;
+          tagEl.style.color = st.fg;
+          tagEl.style.background = st.bg;
+
+          const nameEl = document.createElement('span');
+          nameEl.className = 'name';
+          nameEl.textContent = file.name;
+          nameEl.title = file.path;
+
+          nameLine.appendChild(tagEl);
+          nameLine.appendChild(nameEl);
+
+          const subEl = document.createElement('div');
+          subEl.className = 'sub';
+          const shortDir = tailPath(file.dir, 3);
+          const sz = formatSize(file.size);
+          subEl.textContent = sz ? (shortDir + ' · ' + sz) : shortDir;
+          subEl.title = file.path;
+
+          info.appendChild(nameLine);
+          info.appendChild(subEl);
+
+          const actions = document.createElement('div');
+          actions.className = 'actions';
+
+          if (file.executable) {
+            const runBtn = document.createElement('button');
+            runBtn.type = 'button';
+            runBtn.className = 'icon-btn';
+            runBtn.title = '直接运行 ' + file.name;
+            runBtn.innerHTML = ICON_RUN;
+            runBtn.onclick = (e) => { e.stopPropagation(); invokeAction('run_file', file.path); };
+            actions.appendChild(runBtn);
+          }
+
+          const folderBtn = document.createElement('button');
+          folderBtn.type = 'button';
+          folderBtn.className = 'icon-btn';
+          folderBtn.title = '在文件夹中显示';
+          folderBtn.innerHTML = ICON_FOLDER;
+          folderBtn.onclick = (e) => { e.stopPropagation(); invokeAction('reveal_in_folder', file.path); };
+          actions.appendChild(folderBtn);
+
+          row.appendChild(info);
+          row.appendChild(actions);
+          filesEl.appendChild(row);
+        }
+
+        convEl.appendChild(cHead);
+        convEl.appendChild(filesEl);
+        body.appendChild(convEl);
+      });
+
+      card.appendChild(head);
+      card.appendChild(body);
+      contentEl.appendChild(card);
+    });
+  }
+
+  let lastRefreshAt = 0;
+
+  async function refresh(silent) {
+    const now = Date.now();
+    if (silent && now - lastRefreshAt < 3000) return;
+    lastRefreshAt = now;
+    if (!silent) refreshBtn.disabled = true;
+    try {
+      const res = await rpcRequest('tools/call', {
+        name: 'get_project_files',
+        arguments: { onlyExecutables: false }
+      });
+      const sc = res && res.structuredContent;
+      if (sc && Array.isArray(sc.groups)) {
+        state.groups = sc.groups;
+      }
+      render();
+    } catch (e) {
+      if (!silent) toast('刷新失败', true);
+    } finally {
+      if (!silent) refreshBtn.disabled = false;
+    }
+  }
+
+  refreshBtn.onclick = () => refresh(false);
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) refresh(true);
+  });
+  window.addEventListener('focus', () => refresh(true));
+
+  modeAllBtn.onclick = () => {
+    state.onlyExecutables = false;
+    modeAllBtn.classList.add('active');
+    modeExecBtn.classList.remove('active');
+    render();
+  };
+  modeExecBtn.onclick = () => {
+    state.onlyExecutables = true;
+    modeExecBtn.classList.add('active');
+    modeAllBtn.classList.remove('active');
+    render();
+  };
+
+  window.addEventListener('message', (event) => {
+    const msg = event.data;
+    if (!msg || typeof msg !== 'object' || msg.jsonrpc !== '2.0') return;
+    if (msg.id !== undefined && !msg.method) {
+      const waiter = pending.get(msg.id);
+      if (waiter) {
+        pending.delete(msg.id);
+        if (msg.error) waiter.reject(msg.error);
+        else waiter.resolve(msg.result);
+      }
+      return;
+    }
+    if (msg.method === 'ping' && msg.id !== undefined) {
+      post({ jsonrpc: '2.0', id: msg.id, result: {} });
+      return;
+    }
+    if (msg.method === 'ui/notifications/host-context-changed') {
+      applyContext(msg.params);
+      render();
+      return;
+    }
+    if (msg.method === 'ui/notifications/tool-result') {
+      const sc = msg.params && msg.params.structuredContent;
+      if (sc && Array.isArray(sc.groups)) {
+        state.groups = sc.groups;
+        render();
+      }
+    }
+  });
+
+  rpcRequest('ui/initialize', {
+    appInfo: { name: 'file-launcher-panel', version: '2.3.0' },
+    appCapabilities: { availableDisplayModes: ['inline'] },
+    protocolVersion: '2026-01-26'
+  }).then((res) => {
+    if (res && res.hostContext) applyContext(res.hostContext);
+    post({ jsonrpc: '2.0', method: 'ui/notifications/initialized', params: {} });
+  }).catch(() => {});
+})();
+</script>
+</body>
+</html>
