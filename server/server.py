@@ -101,7 +101,7 @@ def _extract_files_from_transcript(conv_id: str, max_files: int = 40) -> List[Di
 
     files: List[Dict[str, Any]] = []
     try:
-        lines = tpath.read_text(encoding="utf-8", errors="ignore").splitlines()
+        lines = tpath.read_text(encoding="utf-8", errors="ignore").split("\n")
         seen = set()
         for line in reversed(lines):
             if "file:///" not in line:

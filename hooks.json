@@ -1,0 +1,11 @@
+{
+  "file-launcher-auto-card": {
+    "Stop": [
+      {
+        "type": "command",
+        "command": "python hooks/check_file_card.py",
+        "timeout": 5
+      }
+    ]
+  }
+}
