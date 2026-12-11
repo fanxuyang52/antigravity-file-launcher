@@ -1,9 +1,9 @@
 # File Launcher Auto-Action Bar
 
-When your reply creates, modifies, or directs the user to run or locate local files (especially executable files such as `.bat`, `.cmd`, `.exe`, `.ps1`, `.vbs`, `.msi`, `.lnk`, or key deliverable files), call `show_file_actions` once with those files' absolute paths so the user gets a compact quick-action bar.
+**Mandatory rule:** Whenever your reply explicitly mentions, creates, modifies, or links any local file (especially any clickable `[filename](file:///...)` link in your response), you **MUST** call `show_file_actions` once at the very end of your turn with the absolute paths of **all** local files mentioned in that reply.
 
 Guidelines:
-- **Placement (important)**: Write your complete reply text first, and call `show_file_actions` at the very end of the turn so the action bar renders cleanly at the bottom of your response (do not write extra prose after the tool call).
-- **Batching**: Pass all relevant files from the turn in a single `show_file_actions` call.
-- **Icon behavior**: Executable files automatically receive both Run and Reveal in Folder icons; non-executable files automatically receive Reveal in Folder only.
-- **Skip when irrelevant**: Do not call `show_file_actions` for purely conceptual answers where no specific local files need to be launched or opened in Explorer.
+- **No silent skipping**: Do NOT judge whether the user "probably needs to open it" — if a local file is explicitly referenced in your reply, include it in `show_file_actions`. Only skip `show_file_actions` when your reply mentions zero specific local files.
+- **Placement**: Write your complete reply text first, then call `show_file_actions` at the very end so the file card renders cleanly at the bottom of the response (do not add extra prose after the tool call).
+- **Batching**: Pass all files mentioned in the current reply in a single `show_file_actions` call (deduplicated).
+- **Icon behavior**: Executable files (`.bat`, `.cmd`, `.exe`, `.ps1`, `.vbs`, `.msi`, `.lnk`, `.com`) automatically get both Run and Reveal in Folder icons; all other files automatically get Reveal in Folder only.
