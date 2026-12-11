@@ -51,16 +51,19 @@ git clone https://github.com/fanxuyang52/antigravity-file-launcher.git "$env:USE
 
 ```text
 file-launcher/
-├── plugin.json         # Antigravity 插件清单
-├── mcp_config.json     # MCP Server 启动配置
+├── plugin.json             # Antigravity 插件清单
+├── mcp_config.json         # MCP Server 启动配置
+├── hooks.json              # Stop 生命周期钩子（防漏弹卡片硬兜底）
 ├── assets/
-│   └── logo.svg        # 插件图标
+│   └── logo.svg            # 插件图标
+├── hooks/
+│   └── check_file_card.py  # 毫秒级本轮文件卡片漏检校验脚本
 ├── rules/
-│   └── AGENTS.md       # 对话底部自动卡片触发规则
+│   └── AGENTS.md           # 对话底部自动卡片触发规则
 └── server/
-    ├── server.py       # 零依赖纯 Python 标准库 MCP Server
-    ├── inline.html     # 对话内嵌快捷文件卡片 UI
-    └── panel.html      # 右侧辅助栏三级折叠文件启动器 UI
+    ├── server.py           # 零依赖纯 Python 标准库 MCP Server
+    ├── inline.html         # 对话内嵌快捷文件卡片 UI
+    └── panel.html          # 右侧辅助栏三级折叠文件启动器 UI
 ```
 
 ---
