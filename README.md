@@ -35,7 +35,7 @@
 1. 将本仓库克隆或下载到 Antigravity 全局插件目录：
 
 ```powershell
-git clone https://github.com/<your-username>/antigravity-file-launcher.git "$env:USERPROFILE\.gemini\config\plugins\file-launcher"
+git clone https://github.com/fanxuyang52/antigravity-file-launcher.git "$env:USERPROFILE\.gemini\config\plugins\file-launcher"
 ```
 
 2. 打开 Antigravity（无需重启，新插件会被自动发现；如已打开可在 **Plugins** 页面确认「文件启动器」处于启用状态）。

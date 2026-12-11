@@ -2,6 +2,7 @@
   "name": "file-launcher",
   "displayName": "文件启动器",
   "version": "1.0.0",
+  "repository": "https://github.com/fanxuyang52/antigravity-file-launcher",
   "description": "在对话中为可执行文件和常用文件提供一键运行与在文件夹中显示的快捷操作条及右侧启动面板。",
   "logo": "assets/logo.svg",
   "suggestedPrompts": [
